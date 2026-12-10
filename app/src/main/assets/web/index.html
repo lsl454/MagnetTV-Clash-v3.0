@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>磁力云播 TV v3.0 · 内置 Clash 订阅加速控制台</title>
+<style>
+  :root {
+    --bg: #0f141a;
+    --card: #17202a;
+    --border: #283646;
+    --accent: #38bdf8;
+    --accent-btn: #0284c7;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5; padding: 20px 14px 56px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 20px; font-weight: 700; }
+  .badge {
+    font-size: 12px; padding: 4px 11px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px; margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 15px; font-weight: 600; color: var(--accent);
+    margin-bottom: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  input[type=text], select, textarea {
+    background: #0b1016; color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px; font-size: 13px; outline: none;
+  }
+  input[type=text]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea {
+    width: 100%; min-height: 82px; resize: vertical;
+    font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: #233040;
+    color: var(--text); padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600;
+    transition: opacity 0.15s, transform 0.05s;
+  }
+  button:hover { opacity: 0.92; }
+  button:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent-btn); border-color: #38bdf8; color: #fff; flex: 1; min-width: 170px; font-size: 14px; padding: 11px 16px; }
+  .btn-ok { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.5); color: #6ee7b7; }
+  .btn-danger { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+  .node-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+    gap: 8px; margin-top: 12px; max-height: 290px; overflow-y: auto; padding-right: 4px;
+  }
+  .node-card {
+    background: #101720; border: 1px solid #233244; border-radius: 10px;
+    padding: 9px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .node-card:hover { border-color: var(--accent); }
+  .node-card.selected { border-color: var(--ok); background: rgba(52, 211, 153, 0.11); }
+  .node-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .delay-fast { color: #34d399; font-weight: 700; }
+  .delay-mid { color: #fbbf24; font-weight: 700; }
+  .delay-err { color: #f87171; }
+  .switch-wrap {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    background: #101720; border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  }
+  .drop-zone {
+    border: 2px dashed #36506c; border-radius: 12px; padding: 15px; text-align: center;
+    background: #101720; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: var(--ok); background: rgba(52, 211, 153, 0.08); }
+  .drop-title { font-size: 14px; font-weight: 600; color: var(--ok); }
+  .drop-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .metrics {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 10px; margin-top: 10px;
+  }
+  .metric-box { background: #101720; border: 1px solid #223040; border-radius: 10px; padding: 10px 12px; }
+  .metric-label { font-size: 12px; color: var(--muted); }
+  .metric-val { font-size: 17px; font-weight: 700; margin-top: 2px; color: var(--text); }
+  .bar-bg { width: 100%; height: 8px; background: #0b1016; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #0ea5e9, #34d399); width: 0%; transition: width 0.3s; }
+  .seek-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .seek-row input[type=range] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .time-txt { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 108px; text-align: right; }
+  .file-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+  .file-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; background: #101720; border: 1px solid #223040;
+    cursor: pointer; font-size: 13px;
+  }
+  .file-item:hover { border-color: var(--accent); }
+  .file-item.active { border-color: var(--ok); background: rgba(52, 211, 153, 0.1); }
+  .file-name { word-break: break-all; flex: 1; }
+  .file-size { color: var(--muted); white-space: nowrap; font-size: 12px; }
+  .toast { margin-top: 8px; font-size: 13px; color: var(--ok); min-height: 20px; }
+  .tip { font-size: 12px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>磁力云播 TV v3.0 · 内置 Clash Verge 订阅控制台</h1>
+    <span class="badge" id="connBadge">正在连接电视...</span>
+  </header>
+
+  <!-- 模块 1：内置 Clash Verge (Mihomo) 订阅与选节点面板 -->
+  <div class="card" style="border-color:#264663;">
+    <div class="card-title">
+      <span>内置 Clash Verge 代理加速（Mihomo 内核 · 免电视 VPN 弹窗授权）</span>
+      <label class="switch-wrap">
+        <input type="checkbox" id="chkClashEnable" onchange="onToggleClash()" style="accent-color:#34d399;width:16px;height:16px;" />
+        <span id="clashSwitchTxt">开启 Clash 代理 BT</span>
+      </label>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <input type="text" id="clashSubInput" style="flex:1;min-width:260px;"
+             value="https://ckip.uk/sub/aeDlnLy8uEY1TwkUMD-cvw?format=clash"
+             placeholder="输入 Clash 订阅链接（带 ?format=clash）" />
+      <select id="selProxyMode" onchange="if(document.getElementById('chkClashEnable').checked) onToggleClash()">
+        <option value="full" selected>全局代理 BT 数据与寻址 (full)</option>
+        <option value="tracker">仅代理 Tracker 寻址 · 数据直连 (tracker)</option>
+        <option value="peers">仅代理节点数据连接 (peers)</option>
+      </select>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-ok" onclick="updateClashSub()">拉取 / 更新订阅节点</button>
+      <button onclick="testClashDelays()" id="btnDelay">一键测试全部节点延迟</button>
+      <button onclick="toggleYamlBox()" style="font-size:12px;">备用：粘贴 YAML 配置导入</button>
+      <span id="clashStatusLine" style="font-size:12px;color:var(--warn);margin-left:auto;">正在读取代理状态...</span>
+    </div>
+
+    <div id="yamlImportBox" style="display:none;margin-top:10px;">
+      <textarea id="rawYamlInput" placeholder="若电视裸连无法直接访问订阅域名，可在电脑 Clash Verge 中复制配置文件的 YAML 全文粘贴到此处导入..."></textarea>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="btn-ok" onclick="importRawYaml()">保存并导入此 YAML 节点</button>
+      </div>
+    </div>
+
+    <div class="node-grid" id="nodeGrid"></div>
+    <div class="tip">选节点技巧：部分机场在香港/新加坡主力节点上设有 BT 协议审计拦截；若开全局 (full) 仍无速度，建议优先尝试列表里的【冷门地区 / 美国 / 荷兰 / 卢森堡 / 家宽 / 倍率不限 P2P】节点，或切换为【仅代理 Tracker 寻址 (tracker)】模式。</div>
+  </div>
+
+  <!-- 模块 2：磁力直连 / HTTP 直链播放 -->
+  <div class="card">
+    <div class="card-title">
+      <span>粘贴磁力链接或直链 → 推送电视全屏播放</span>
+      <span style="font-size:12px;color:var(--muted);font-weight:400;">64MB 内存环形池 · 播过即删 · 0 落盘</span>
+    </div>
+    <textarea id="urlInput" placeholder="粘贴 magnet:?xt=urn:btih:... 磁力链接、40位纯Hash，或网盘 http(s):// 视频直链"></textarea>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="pushPlay()">立即推送到电视播放</button>
+      <button onclick="pasteClipboard()">读取剪贴板</button>
+      <button class="btn-danger" onclick="stopAll()">停止并清空电视内存池</button>
+    </div>
+    <div class="toast" id="toastMsg"></div>
+  </div>
+
+  <!-- 模块 3：电脑本地视频免 U 盘直推兜底 -->
+  <div class="card">
+    <div class="card-title">
+      <span style="color:var(--ok);">备用兜底：选电脑上的视频文件免 U 盘零拷贝直推电视</span>
+      <span id="pcStreamTag" style="font-size:12px;color:var(--muted);">未挂载文件</span>
+    </div>
+    <input type="file" id="pcFileInput" accept="video/*,.mkv,.mp4,.avi,.ts,.m2ts,.mov,.flv,.rmvb,.webm" style="display:none;" onchange="onPcFilePicked(this.files)" />
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('pcFileInput').click()">
+      <div class="drop-title" id="dropTitle">点击选择 或 把电脑已下载的电影文件（MKV / MP4）直接拖入此处秒播</div>
+      <div class="drop-sub">无需 U 盘、占电视存储 0 字节，支持 20GB+ 大片 1 秒开播与任意拖动进度条</div>
+    </div>
+  </div>
+
+  <!-- 模块 4：实时遥测与虚拟遥控器 -->
+  <div class="card">
+    <div class="card-title"><span>电视实时运行状态与虚拟遥控器</span></div>
+    <div style="font-size:14px;font-weight:600;word-break:break-all;" id="nowTitle">当前未在播放</div>
+
+    <div class="seek-row">
+      <input type="range" id="seekSlider" min="0" max="1000" value="0" onchange="onSeekChange(this.value)" oninput="isDragging=true" />
+      <span class="time-txt" id="timeTxt">00:00 / 00:00</span>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px;">
+      <button onclick="seekDelta(-30000)">-30 秒</button>
+      <button onclick="seekDelta(-15000)">-15 秒</button>
+      <button onclick="sendCtrl('toggle')" style="min-width:110px;border-color:var(--accent);">暂停 / 继续</button>
+      <button onclick="seekDelta(15000)">+15 秒</button>
+      <button onclick="seekDelta(30000)">+30 秒</button>
+    </div>
+
+    <div class="metrics">
+      <div class="metric-box">
+        <div class="metric-label">64MB 环形内存池水位</div>
+        <div class="metric-val" id="mCache">0.0 / 64 MB</div>
+        <div class="bar-bg"><div class="bar-fill" id="cacheBar"></div></div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">实时传输速度</div>
+        <div class="metric-val" id="mSpeed">0 KB/s</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">连接 BT 节点数</div>
+        <div class="metric-val" id="mPeers">0 / 0</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">电视剩余系统内存</div>
+        <div class="metric-val" id="mSysRam">-- MB</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="filesCard" style="display:none;">
+    <div class="card-title"><span>种子内视频文件列表（点击即可在电视上切集）</span></div>
+    <div class="file-list" id="fileList"></div>
+  </div>
+</div>
+
+<script>
+let lastDurMs = 0;
+let isDragging = false;
+let clashSubLoadedOnce = false;
+let activePcFile = null;
+let activePcSid = '';
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    onPcFilePicked(e.dataTransfer.files);
+  }
+});
+
+function showToast(msg, isErr) {
+  const el = document.getElementById('toastMsg');
+  el.style.color = isErr ? '#f87171' : '#34d399';
+  el.textContent = msg;
+}
+
+function toggleYamlBox() {
+  const box = document.getElementById('yamlImportBox');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+function renderClashPanel(c) {
+  if (!c) return;
+  if (!clashSubLoadedOnce && c.subUrl) {
+    clashSubLoadedOnce = true;
+    document.getElementById('clashSubInput').value = c.subUrl;
+  }
+  document.getElementById('chkClashEnable').checked = !!c.enabled;
+  if (c.proxyMode) {
+    document.getElementById('selProxyMode').value = c.proxyMode;
+  }
+  const stLine = document.getElementById('clashStatusLine');
+  stLine.textContent = c.statusMessage || (c.running ? '● Clash 运行中' : '未开启');
+  stLine.style.color = c.running ? '#34d399' : '#fbbf24';
+
+  const grid = document.getElementById('nodeGrid');
+  const nodes = c.nodes || [];
+  grid.innerHTML = '';
+  if (nodes.length === 0) {
+    if (c.enabled && !c.running) {
+      grid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;color:#fbbf24;">尚未加载到节点，请点击上方【拉取 / 更新订阅节点】</div>';
+    } else if (!c.enabled) {
+      grid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;color:#94a3b8;">勾选右上角【开启 Clash 代理 BT】后将自动拉取订阅并列出全部可选节点</div>';
+    }
+    return;
+  }
+
+  nodes.forEach(n => {
+    const card = document.createElement('div');
+    card.className = 'node-card' + (n.selected ? ' selected' : '');
+    card.onclick = () => selectClashNode(n.name);
+
+    const title = document.createElement('div');
+    title.className = 'node-name';
+    title.title = n.name;
+    title.textContent = (n.selected ? '● ' : '') + n.name;
+
+    const meta = document.createElement('div');
+    meta.className = 'node-meta';
+    const typeSpan = document.createElement('span');
+    typeSpan.textContent = n.type || 'Proxy';
+
+    const delaySpan = document.createElement('span');
+    if (n.delay > 0) {
+      delaySpan.textContent = n.delay + ' ms';
+      delaySpan.className = n.delay < 260 ? 'delay-fast' : 'delay-mid';
+    } else if (n.delay === 0) {
+      delaySpan.textContent = '超时';
+      delaySpan.className = 'delay-err';
+    } else {
+      delaySpan.textContent = '未测速';
+    }
+
+    meta.appendChild(typeSpan);
+    meta.appendChild(delaySpan);
+    card.appendChild(title);
+    card.appendChild(meta);
+    grid.appendChild(card);
+  });
+}
+
+async function refreshClashStatus() {
+  try {
+    const r = await fetch('/api/clash/status');
+    const c = await r.json();
+    renderClashPanel(c);
+  } catch (e) {}
+}
+
+async function onToggleClash() {
+  const enabled = document.getElementById('chkClashEnable').checked;
+  const proxyMode = document.getElementById('selProxyMode').value;
+  const subUrl = document.getElementById('clashSubInput').value.trim();
+  document.getElementById('clashStatusLine').textContent = enabled ? '正在启动 Clash 内核并挂载 BT 代理隧道...' : '正在关闭代理切回直连...';
+  try {
+    const r = await fetch('/api/clash/toggle', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({enabled: enabled, proxyMode: proxyMode, subUrl: subUrl})
+    });
+    const d = await r.json();
+    renderClashPanel(d);
+    showToast(enabled ? (d.running ? 'Clash 代理已开启并接入 BT 引擎！' : ('开启受阻：' + (d.statusMessage || ''))) : '已关闭 Clash 代理，切回直连模式', enabled && !d.running);
+  } catch (e) {
+    showToast('切换代理异常：' + e.message, true);
+  }
+}
+
+async function updateClashSub() {
+  const subUrl = document.getElementById('clashSubInput').value.trim();
+  if (!subUrl) {
+    showToast('订阅地址不能为空', true);
+    return;
+  }
+  document.getElementById('clashStatusLine').textContent = '正在拉取并解析订阅节点...';
+  try {
+    const r = await fetch('/api/clash/update-sub', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({subUrl: subUrl})
+    });
+    const d = await r.json();
+    renderClashPanel(d);
+    if (d.ok) {
+      showToast('订阅拉取成功！若尚未开启代理，请勾选右上角开关显示并选择节点');
+      if (!document.getElementById('chkClashEnable').checked) {
+        document.getElementById('chkClashEnable').checked = true;
+        await onToggleClash();
+      }
+    } else {
+      showToast(d.error || '订阅更新失败', true);
+    }
+  } catch (e) {
+    showToast('订阅请求失败：' + e.message, true);
+  }
+}
+
+async function importRawYaml() {
+  const yaml = document.getElementById('rawYamlInput').value.trim();
+  if (!yaml) {
+    showToast('请先粘贴 YAML 内容', true);
+    return;
+  }
+  document.getElementById('clashStatusLine').textContent = '正在导入 YAML 配置...';
+  try {
+    const r = await fetch('/api/clash/import-yaml', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({yaml: yaml})
+    });
+    const d = await r.json();
+    renderClashPanel(d);
+    if (d.ok) {
+      document.getElementById('yamlImportBox').style.display = 'none';
+      showToast('YAML 配置导入成功！');
+      if (!document.getElementById('chkClashEnable').checked) {
+        document.getElementById('chkClashEnable').checked = true;
+        await onToggleClash();
+      }
+    } else {
+      showToast(d.error || 'YAML 导入失败', true);
+    }
+  } catch (e) {
+    showToast('导入失败：' + e.message, true);
+  }
+}
+
+async function selectClashNode(name) {
+  document.getElementById('clashStatusLine').textContent = '正在切换至节点：' + name + ' ...';
+  try {
+    const r = await fetch('/api/clash/select', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: name})
+    });
+    const d = await r.json();
+    renderClashPanel(d);
+    showToast('已无缝切换至节点：' + name);
+  } catch (e) {
+    showToast('切换节点失败：' + e.message, true);
+  }
+}
+
+async function testClashDelays() {
+  const btn = document.getElementById('btnDelay');
+  btn.disabled = true;
+  btn.textContent = '并发测速中...';
+  try {
+    const r = await fetch('/api/clash/delay', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    const d = await r.json();
+    renderClashPanel(d);
+    showToast('节点延迟测速完成');
+  } catch (e) {
+    showToast('测速请求超时：' + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '一键测试全部节点延迟';
+  }
+}
+
+async function onPcFilePicked(files) {
+  if (!files || !files.length) return;
+  const file = files[0];
+  const sid = 'pc_' + Date.now();
+  activePcFile = file;
+  activePcSid = sid;
+
+  document.getElementById('dropTitle').textContent = '正在直推电视播放：' + file.name + ' (' + fmtBytes(file.size) + ')';
+  document.getElementById('pcStreamTag').textContent = '● 局域网切片直推中';
+  document.getElementById('pcStreamTag').style.color = '#34d399';
+
+  try {
+    const r = await fetch('/api/pcfile/register', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sessionId: sid, name: file.name, size: file.size})
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      showToast('直推启动失败：' + (d.error || ''), true);
+      return;
+    }
+    showToast('电脑视频已直推电视全屏开播！（电视 0 存储占用，播放期间请勿关闭此网页标签）');
+    pumpPcFileChunks(sid, file, 0);
+    pumpPcFileChunks(sid, file, 1);
+  } catch (e) {
+    showToast('直推连接失败：' + e.message, true);
+  }
+}
+
+async function pumpPcFileChunks(sid, file, workerIdx) {
+  while (activePcSid === sid && activePcFile === file) {
+    try {
+      const r = await fetch('/api/pcfile/poll?sid=' + encodeURIComponent(sid) + '&w=' + workerIdx);
+      const task = await r.json();
+      if (task.closed) {
+        if (activePcSid === sid) {
+          document.getElementById('pcStreamTag').textContent = '直推已结束';
+          document.getElementById('pcStreamTag').style.color = '#94a3b8';
+        }
+        break;
+      }
+      if (!task.hasTask) continue;
+      const sliceBlob = file.slice(task.offset, task.offset + task.length);
+      await fetch('/api/pcfile/upload?reqId=' + task.reqId, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/octet-stream'},
+        body: sliceBlob
+      });
+    } catch (e) {
+      await new Promise(res => setTimeout(res, 400));
+    }
+  }
+}
+
+async function pasteClipboard() {
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (txt) {
+      document.getElementById('urlInput').value = txt.trim();
+      showToast('已粘贴剪贴板内容');
+    }
+  } catch (e) {
+    showToast('局域网 HTTP 环境限制自动读剪贴板，请按 Ctrl+V 粘贴', true);
+    document.getElementById('urlInput').focus();
+  }
+}
+
+async function pushPlay() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) {
+    showToast('请先粘贴磁力链接、40位Hash或 http 视频流直链', true);
+    return;
+  }
+  activePcSid = '';
+  activePcFile = null;
+  document.getElementById('pcStreamTag').textContent = '未挂载文件';
+  showToast('正在推送到电视并拉起全屏播放器...');
+  try {
+    const r = await fetch('/api/play', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url: url, fileIndex: -1})
+    });
+    const d = await r.json();
+    if (d.ok) {
+      showToast('已推送成功！电视正在解析并准备全屏播放');
+    } else {
+      showToast('推送失败：' + (d.error || '未知错误'), true);
+    }
+  } catch (e) {
+    showToast('无法连接电视服务：' + e.message, true);
+  }
+}
+
+function stopAll() {
+  activePcSid = '';
+  activePcFile = null;
+  document.getElementById('pcStreamTag').textContent = '未挂载文件';
+  document.getElementById('dropTitle').textContent = '点击选择 或 把电脑已下载的电影文件（MKV / MP4）直接拖入此处秒播';
+  sendCtrl('stop');
+}
+
+async function sendCtrl(action, extra) {
+  try {
+    const payload = Object.assign({action: action}, extra || {});
+    const r = await fetch('/api/control', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (d.ok && action === 'stop') {
+      showToast('已停止播放并清空电视 64MB 内存池');
+    }
+  } catch (e) {
+    showToast('指令发送失败：' + e.message, true);
+  }
+}
+
+function seekDelta(ms) { sendCtrl('seekDelta', {deltaMs: ms}); }
+
+function onSeekChange(val) {
+  isDragging = false;
+  if (lastDurMs > 0) {
+    const targetMs = Math.floor((Number(val) / 1000.0) * lastDurMs);
+    sendCtrl('seek', {positionMs: targetMs});
+  }
+}
+
+function selectEpisode(id) {
+  showToast('正在切换电视播放第 #' + id + ' 个文件...');
+  sendCtrl('selectFile', {index: id});
+}
+
+function fmtBytes(b) {
+  if (!b || b <= 0) return '0 B';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+  return (b / 1073741824).toFixed(2) + ' GB';
+}
+
+function fmtTime(ms) {
+  if (!ms || ms < 0) ms = 0;
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = n => (n < 10 ? '0' + n : '' + n);
+  return h > 0 ? (pad(h) + ':' + pad(m) + ':' + pad(s)) : (pad(m) + ':' + pad(s));
+}
+
+async function pollStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const s = await r.json();
+    const badge = document.getElementById('connBadge');
+    const proxyLabel = s.btProxyAttached ? (' · Clash:' + (s.clashNode || '开启')) : ' · 直连';
+    badge.textContent = '电视在线 · ' + (s.stateLabel || '待命') + proxyLabel;
+    badge.style.color = '#34d399';
+
+    document.getElementById('nowTitle').textContent = s.title || '当前未在播放';
+    lastDurMs = s.durationMs || 0;
+    const posMs = s.positionMs || 0;
+    document.getElementById('timeTxt').textContent = fmtTime(posMs) + ' / ' + fmtTime(lastDurMs);
+    if (!isDragging) {
+      document.getElementById('seekSlider').value = lastDurMs > 0 ? Math.min(1000, Math.floor((posMs / lastDurMs) * 1000)) : 0;
+    }
+
+    const usedMb = ((s.cacheUsedBytes || 0) / 1048576).toFixed(1);
+    const limitMb = ((s.cacheLimitBytes || 67108864) / 1048576).toFixed(0);
+    document.getElementById('mCache').textContent = usedMb + ' / ' + limitMb + ' MB';
+    const pct = Math.min(100, Math.max(0, ((s.cacheUsedBytes || 0) / (s.cacheLimitBytes || 67108864)) * 100));
+    document.getElementById('cacheBar').style.width = pct.toFixed(1) + '%';
+
+    document.getElementById('mSpeed').textContent = fmtBytes(s.downloadSpeedBps || 0) + '/s';
+    document.getElementById('mPeers').textContent = (s.activePeers || 0) + ' / ' + (s.totalPeers || 0);
+    document.getElementById('mSysRam').textContent = (s.availRamMb || '--') + ' / ' + (s.totalRamMb || '--') + ' MB';
+
+    const files = s.files || [];
+    const fCard = document.getElementById('filesCard');
+    const fList = document.getElementById('fileList');
+    if (files.length > 1) {
+      fCard.style.display = 'block';
+      fList.innerHTML = '';
+      files.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'file-item' + (f.id === s.selectedFileId ? ' active' : '');
+        div.onclick = () => selectEpisode(f.id);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'file-name';
+        nameSpan.textContent = (f.id === s.selectedFileId ? '▶ ' : '') + f.name;
+        const sizeSpan = document.createElement('span');
+        sizeSpan.className = 'file-size';
+        sizeSpan.textContent = fmtBytes(f.length);
+        div.appendChild(nameSpan);
+        div.appendChild(sizeSpan);
+        fList.appendChild(div);
+      });
+    } else {
+      fCard.style.display = 'none';
+    }
+  } catch (e) {
+    const badge = document.getElementById('connBadge');
+    badge.textContent = '连接电视断开';
+    badge.style.color = '#f87171';
+  }
+}
+
+setInterval(pollStatus, 1200);
+pollStatus();
+refreshClashStatus();
+</script>
+</body>
+</html>

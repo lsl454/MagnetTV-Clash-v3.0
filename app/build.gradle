@@ -1,0 +1,87 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.shaolin.magnettv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.shaolin.magnettv"
+        minSdk 21
+        targetSdk 33
+        versionCode 300
+        versionName "3.0.0-clash"
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = file("${rootProject.projectDir}/release.keystore")
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword System.getenv("KS_PASS") ?: "magnettv123"
+                keyAlias System.getenv("KEY_ALIAS") ?: "magnettv"
+                keyPassword System.getenv("KEY_PASS") ?: "magnettv123"
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
+        }
+    }
+
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a'
+            universalApk false
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (file("${rootProject.projectDir}/release.keystore").exists()) {
+                signingConfig signingConfigs.release
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packaging {
+        jniLibs {
+            // 关键：强制在安装时解压 libtorrserver.so 到 nativeLibraryDir，确保 Android 5~14 均可赋予执行权限拉起子进程
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    // Media3 ExoPlayer 核心（视频走电视芯片零拷贝硬解，内存占用极低）
+    implementation 'androidx.media3:media3-exoplayer:1.5.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.5.0'
+    implementation 'androidx.media3:media3-ui:1.5.0'
+    implementation 'androidx.media3:media3-common:1.5.0'
+
+    // Jellyfin 维护的轻量 FFmpeg 音频软解扩展（仅 ~2.8MB，解决老电视播 MKV 内封 AC3/EAC3/DTS 音轨无声问题）
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1'
+
+    // 离线生成局域网投屏地址二维码（仅 350KB）
+    implementation 'com.google.zxing:core:3.5.3'
+}

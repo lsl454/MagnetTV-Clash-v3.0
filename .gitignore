@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+app/src/main/jniLibs/armeabi-v7a/libtorrserver.so
+app/src/main/jniLibs/arm64-v8a/libtorrserver.so
